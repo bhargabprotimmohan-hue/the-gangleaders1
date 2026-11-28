@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THE GANGLEADERS — Private Archive</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- PASSCODE GATE -->
+  <section id="gate" class="gate" aria-label="Group Passcode Gate">
+    <div class="gate-card">
+      <div class="gate-topline">
+        <span>ISSUE NO. 01</span>
+        <span>MEMBERS ONLY</span>
+      </div>
+
+      <figure class="boss-polaroid">
+        <span class="tape tape-top" aria-hidden="true"></span>
+        <div class="boss-photo-frame">
+          <img
+            src="principal.jpg"
+            alt="Principal Sir — Boss of The Gangleaders"
+            class="boss-img"
+          />
+          <span class="boss-stamp">APPROVED BY THE BOSS</span>
+        </div>
+        <figcaption class="boss-caption">
+          FIG. 00 — ENCHO-SENSEI // OFFICIAL CLEARANCE REQUIRED
+        </figcaption>
+      </figure>
+
+      <h1 class="gate-title">The Gangleaders</h1>
+      <p class="gate-sub">PRIVATE PHOTO ARCHIVE &amp; ANONYMOUS DROPBOX</p>
+
+      <form id="gate-form" class="gate-form" autocomplete="off">
+        <label for="passcode-input" class="field-label">ENTER GROUP PASSCODE</label>
+        <div class="gate-input-row">
+          <input
+            type="password"
+            id="passcode-input"
+            class="ink-input"
+            placeholder="••••••••"
+            required
+          />
+          <button type="submit" class="ink-btn ink-btn-primary">ENTER</button>
+        </div>
+        <p id="gate-error" class="form-error" role="alert" hidden></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- MAIN SITE -->
+  <div id="app" class="app" hidden>
+    <div id="config-banner" class="config-banner" hidden>
+      SETUP MODE: Paste your Supabase URL &amp; Anon Key at the top of <code>app.js</code> to enable live multi-phone sync.
+    </div>
+
+    <header class="masthead">
+      <div class="masthead-inner">
+        <div class="brand-block">
+          <div class="boss-badge" title="Approved by Principal Sir">
+            <img src="principal.jpg" alt="Principal Sir Emblem" />
+          </div>
+          <div class="brand-text">
+            <p class="eyebrow">PRIVATE ARCHIVE // EST. NOW</p>
+            <h1 class="site-title">The Gangleaders</h1>
+          </div>
+        </div>
+
+        <button id="lock-btn" class="ink-btn ink-btn-ghost" type="button" title="Lock archive">
+          LOCK
+        </button>
+      </div>
+
+      <nav class="zine-nav" aria-label="Sections">
+        <button id="tab-memories" class="nav-tab is-active" type="button">
+          01 / MEMORY WALL <span id="memory-count" class="count-pill">0</span>
+        </button>
+        <button id="tab-messages" class="nav-tab" type="button">
+          02 / ANON SLIPS <span id="message-count" class="count-pill">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <main class="container">
+      <!-- PANEL 01: PHOTO & MEMORY WALL -->
+      <section id="panel-memories" class="panel">
+        <div class="section-bar">
+          <div>
+            <h2 class="section-heading">Contact Sheet</h2>
+            <p class="section-meta">CLICK ANY FRAME TO INSPECT FULL RESOLUTION</p>
+          </div>
+          <button id="open-upload-btn" class="ink-btn ink-btn-primary" type="button">
+            + ADD PHOTO
+          </button>
+        </div>
+
+        <!-- Upload Drawer -->
+        <div id="upload-drawer" class="drawer" hidden>
+          <div class="drawer-header">
+            <span>NEW ARCHIVE ENTRY</span>
+            <button id="close-upload-btn" class="text-btn" type="button">CLOSE [X]</button>
+          </div>
+
+          <form id="memory-form" class="zine-form">
+            <div class="form-group">
+              <label for="photo-input" class="field-label">PHOTO FILE (AUTO-COMPRESSED FOR MOBILE)</label>
+              <input type="file" id="photo-input" accept="image/*" required class="file-input" />
+              <div id="photo-preview-wrap" class="preview-wrap" hidden>
+                <img id="photo-preview" alt="Selected photo preview" />
+                <span id="photo-meta" class="preview-meta"></span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="caption-input" class="field-label">CAPTION / MEMORY</label>
+              <input
+                type="text"
+                id="caption-input"
+                class="ink-input"
+                maxlength="220"
+                placeholder="What happened here?"
+                required
+              />
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="date-input" class="field-label">DATE</label>
+                <input type="date" id="date-input" class="ink-input" required />
+              </div>
+              <div class="form-group">
+                <label for="tag-input" class="field-label">WHO / WHERE (OPTIONAL)</label>
+                <input
+                  type="text"
+                  id="tag-input"
+                  class="ink-input"
+                  maxlength="60"
+                  placeholder="e.g. Rooftop, Whole Squad"
+                />
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <p id="upload-status" class="status-text"></p>
+              <button id="upload-submit-btn" type="submit" class="ink-btn ink-btn-primary">
+                PUBLISH TO WALL
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Photo Grid -->
+        <div id="memory-grid" class="memory-grid"></div>
+        <p id="memory-empty" class="empty-state" hidden>
+          NO FRAMES ON THE ROLL YET. HIT "+ ADD PHOTO" TO DROP THE FIRST MEMORY.
+        </p>
+      </section>
+
+      <!-- PANEL 02: ANONYMOUS MESSAGE SPACE -->
+      <section id="panel-messages" class="panel" hidden>
+        <div class="section-bar">
+          <div>
+            <h2 class="section-heading">Anonymous Slips</h2>
+            <p class="section-meta">NO NAMES. NO LOGINS. JUST DROP A NOTE.</p>
+          </div>
+        </div>
+
+        <form id="message-form" class="slip-composer">
+          <label for="message-input" class="field-label">WRITE AN ANONYMOUS NOTE</label>
+          <textarea
+            id="message-input"
+            class="ink-textarea"
+            rows="3"
+            maxlength="280"
+            placeholder="Confession, inside joke, or unfiltered truth..."
+            required
+          ></textarea>
+          <div class="composer-footer">
+            <span class="char-meta"><span id="char-count">0</span> / 280 CHARS</span>
+            <div class="composer-right">
+              <span id="message-status" class="status-text"></span>
+              <button id="message-submit-btn" type="submit" class="ink-btn ink-btn-primary">
+                DROP SLIP
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div id="message-feed" class="message-feed"></div>
+        <p id="message-empty" class="empty-state" hidden>
+          THE BOX IS EMPTY. DROP THE FIRST ANONYMOUS SLIP ABOVE.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>THE GANGLEADERS ARCHIVE</span>
+      <span>UNDER SUPERVISION OF PRINCIPAL SIR</span>
+    </footer>
+  </div>
+
+  <!-- FULLSCREEN LIGHTBOX -->
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo Viewer">
+    <div class="lightbox-inner">
+      <div class="lightbox-bar">
+        <span id="lightbox-index">FRAME #000</span>
+        <button id="lightbox-close" class="ink-btn ink-btn-light" type="button">CLOSE [ESC]</button>
+      </div>
+      <div class="lightbox-img-wrap">
+        <img id="lightbox-img" src="" alt="Full memory view" />
+      </div>
+      <div class="lightbox-details">
+        <p id="lightbox-caption" class="lightbox-caption"></p>
+        <div class="lightbox-meta">
+          <span id="lightbox-date"></span>
+          <span id="lightbox-tag"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
