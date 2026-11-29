@@ -21,13 +21,20 @@ const CONFIG = {
    STATE & SUPABASE INIT
    ========================================================= */
 const isConfigured =
+  Boolean(window.supabase && typeof window.supabase.createClient === "function") &&
   CONFIG.SUPABASE_URL.startsWith("https://") &&
-  CONFIG.SUPABASE_ANON_KEY !== "YOUR_SUPABASE_ANON_KEY" &&
+  CONFIG.SUPABASE_ANON_KEY !== "sb_publishable_wueBhafvcGkPKff_X5uXpQ_vyeGJjJb" &&
   CONFIG.SUPABASE_ANON_KEY.length > 20;
 
-const db = isConfigured
-  ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)
-  : null;
+let db = null;
+if (isConfigured) {
+  try {
+    db = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+  } catch (err) {
+    console.error("Supabase init error:", err);
+    db = null;
+  }
+}
 
 const state = {
   memories: [],
@@ -135,6 +142,7 @@ function formatTimestamp(isoStr) {
 }
 
 function setTodayDate() {
+  if (!el.dateInput) return;
   const today = new Date();
   const yyyy = today.getFullYear();
   const mm = String(today.getMonth() + 1).padStart(2, "0");
@@ -191,11 +199,12 @@ function compressImage(file) {
    PASSCODE GATE & TABS
    ========================================================= */
 function unlockApp() {
-  el.gate.hidden = true;
-  el.app.hidden = false;
-  if (!isConfigured) {
-    el.configBanner.hidden = false;
+  if (el.gate) el.gate.hidden = true;
+  if (el.app) el.app.hidden = false;
+  if (!db) {
+    if (el.configBanner) el.configBanner.hidden = false;
   } else {
+    if (el.configBanner) el.configBanner.hidden = true;
     loadAllData();
     subscribeRealtime();
   }
@@ -204,105 +213,113 @@ function unlockApp() {
 
 function lockApp() {
   localStorage.removeItem(STORAGE_AUTH_KEY);
-  el.app.hidden = true;
-  el.gate.hidden = false;
-  el.passcodeInput.value = "";
-  el.gateError.hidden = true;
+  if (el.app) el.app.hidden = true;
+  if (el.gate) el.gate.hidden = false;
+  if (el.passcodeInput) el.passcodeInput.value = "";
+  if (el.gateError) el.gateError.hidden = true;
 }
 
-el.gateForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const entered = el.passcodeInput.value.trim();
-  if (entered === CONFIG.GROUP_PASSCODE) {
-    localStorage.setItem(STORAGE_AUTH_KEY, "1");
-    el.gateError.hidden = true;
-    unlockApp();
-  } else {
-    el.gateError.textContent = "WRONG PASSCODE. PRINCIPAL SIR SAYS NO.";
-    el.gateError.hidden = false;
-    el.passcodeInput.select();
-  }
-});
+if (el.gateForm) {
+  el.gateForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const entered = (el.passcodeInput ? el.passcodeInput.value : "").trim();
+    if (entered === CONFIG.GROUP_PASSCODE) {
+      localStorage.setItem(STORAGE_AUTH_KEY, "1");
+      if (el.gateError) el.gateError.hidden = true;
+      unlockApp();
+    } else if (el.gateError) {
+      el.gateError.textContent = "WRONG PASSCODE. PRINCIPAL SIR SAYS NO.";
+      el.gateError.hidden = false;
+      if (el.passcodeInput) el.passcodeInput.select();
+    }
+  });
+}
 
-el.lockBtn.addEventListener("click", lockApp);
+if (el.lockBtn) {
+  el.lockBtn.addEventListener("click", lockApp);
+}
 
 function switchTab(target) {
   const isMem = target === "memories";
-  el.tabMemories.classList.toggle("is-active", isMem);
-  el.tabMessages.classList.toggle("is-active", !isMem);
-  el.panelMemories.hidden = !isMem;
-  el.panelMessages.hidden = isMem;
+  if (el.tabMemories) el.tabMemories.classList.toggle("is-active", isMem);
+  if (el.tabMessages) el.tabMessages.classList.toggle("is-active", !isMem);
+  if (el.panelMemories) el.panelMemories.hidden = !isMem;
+  if (el.panelMessages) el.panelMessages.hidden = isMem;
 }
 
-el.tabMemories.addEventListener("click", () => switchTab("memories"));
-el.tabMessages.addEventListener("click", () => switchTab("messages"));
+if (el.tabMemories) el.tabMemories.addEventListener("click", () => switchTab("memories"));
+if (el.tabMessages) el.tabMessages.addEventListener("click", () => switchTab("messages"));
 
 /* =========================================================
    RENDERING
    ========================================================= */
 function renderMemories() {
-  el.memoryCount.textContent = state.memories.length;
+  if (el.memoryCount) el.memoryCount.textContent = state.memories.length;
 
   if (state.memories.length === 0) {
-    el.memoryGrid.innerHTML = "";
-    el.memoryEmpty.hidden = false;
+    if (el.memoryGrid) el.memoryGrid.innerHTML = "";
+    if (el.memoryEmpty) el.memoryEmpty.hidden = false;
     return;
   }
 
-  el.memoryEmpty.hidden = true;
+  if (el.memoryEmpty) el.memoryEmpty.hidden = true;
   const total = state.memories.length;
 
-  el.memoryGrid.innerHTML = state.memories
-    .map((item, idx) => {
-      const frameNum = String(total - idx).padStart(3, "0");
-      const tagHtml = item.location_tag
-        ? `<span class="memory-tag">${escapeHtml(item.location_tag)}</span>`
-        : "";
-      const cCount = state.comments.filter((c) => c.memory_id === item.id).length;
-      return `
-        <article class="memory-card" data-id="${item.id}" data-frame="${frameNum}">
-          <div class="memory-card-top">
-            <span>FRAME #${frameNum}</span>
-            <span>${formatDate(item.memory_date)}</span>
-          </div>
-          <div class="memory-frame">
-            <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.caption)}" loading="lazy" />
-          </div>
-          <p class="memory-caption">${escapeHtml(item.caption)}</p>
-          ${tagHtml}
-          <p class="memory-comment-count">${cCount} ${cCount === 1 ? "COMMENT" : "COMMENTS"}</p>
-        </article>
-      `;
-    })
-    .join("");
+  if (el.memoryGrid) {
+    el.memoryGrid.innerHTML = state.memories
+      .map((item, idx) => {
+        const frameNum = String(total - idx).padStart(3, "0");
+        const tagHtml = item.location_tag
+          ? `<span class="memory-tag">${escapeHtml(item.location_tag)}</span>`
+          : "";
+        const cCount = state.comments.filter((c) => c.memory_id === item.id).length;
+        return `
+          <article class="memory-card" data-id="${item.id}" data-frame="${frameNum}">
+            <div class="memory-card-top">
+              <span>FRAME #${frameNum}</span>
+              <span>${formatDate(item.memory_date)}</span>
+            </div>
+            <div class="memory-frame">
+              <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.caption)}" loading="lazy" />
+            </div>
+            <p class="memory-caption">${escapeHtml(item.caption)}</p>
+            ${tagHtml}
+            <p class="memory-comment-count">${cCount} ${cCount === 1 ? "COMMENT" : "COMMENTS"}</p>
+          </article>
+        `;
+      })
+      .join("");
+  }
 }
 
 function renderMessages() {
-  el.messageCount.textContent = state.messages.length;
+  if (el.messageCount) el.messageCount.textContent = state.messages.length;
 
   if (state.messages.length === 0) {
-    el.messageFeed.innerHTML = "";
-    el.messageEmpty.hidden = false;
+    if (el.messageFeed) el.messageFeed.innerHTML = "";
+    if (el.messageEmpty) el.messageEmpty.hidden = false;
     return;
   }
 
-  el.messageEmpty.hidden = true;
+  if (el.messageEmpty) el.messageEmpty.hidden = true;
   const total = state.messages.length;
 
-  el.messageFeed.innerHTML = state.messages
-    .map((msg, idx) => {
-      const slipNum = String(total - idx).padStart(3, "0");
-      return `
-        <article class="slip-card">
-          <div class="slip-header">
-            <span>SLIP #${slipNum} // ANONYMOUS</span>
-            <span>${formatTimestamp(msg.created_at)}</span>
-          </div>
-          <p class="slip-body">${escapeHtml(msg.content)}</p>
-        </article>
-      `;
-    })
-    .join("");
+  if (el.messageFeed) {
+    el.messageFeed.innerHTML = state.messages
+      .map((msg, idx) => {
+        const slipNum = String(total - idx).padStart(3, "0");
+        return `
+          <article class="slip-card">
+            <div class="slip-header">
+              <span>SLIP #${slipNum} // ANONYMOUS</span>
+              <span>${formatTimestamp(msg.created_at)}</span>
+            </div>
+            <p class="slip-body">${escapeHtml(msg.content)}</p>
+          </article>
+        `;
+      })
+      .join("");
+  }
 }
 
 /* =========================================================
@@ -314,7 +331,9 @@ function getCommentsForMemory(memoryId) {
 
 function renderLightboxComments(memoryId) {
   const list = getCommentsForMemory(memoryId);
-  el.lightboxCommentCount.textContent = list.length;
+  if (el.lightboxCommentCount) el.lightboxCommentCount.textContent = list.length;
+
+  if (!el.lightboxCommentList) return;
 
   if (list.length === 0) {
     el.lightboxCommentList.innerHTML = `<p class="preview-meta">NO COMMENTS YET. START THE THREAD.</p>`;
@@ -338,183 +357,200 @@ function renderLightboxComments(memoryId) {
 
 function openLightbox(memory, frameNum) {
   state.activeMemoryId = memory.id;
-  el.lightboxIndex.textContent = `FRAME #${frameNum}`;
-  el.lightboxImg.src = memory.image_url;
-  el.lightboxCaption.textContent = memory.caption;
-  el.lightboxDate.textContent = formatDate(memory.memory_date);
-  el.lightboxTag.textContent = memory.location_tag ? `// ${memory.location_tag}` : "";
-  el.commentStatus.textContent = "";
+  if (el.lightboxIndex) el.lightboxIndex.textContent = `FRAME #${frameNum}`;
+  if (el.lightboxImg) el.lightboxImg.src = memory.image_url;
+  if (el.lightboxCaption) el.lightboxCaption.textContent = memory.caption;
+  if (el.lightboxDate) el.lightboxDate.textContent = formatDate(memory.memory_date);
+  if (el.lightboxTag) el.lightboxTag.textContent = memory.location_tag ? `// ${memory.location_tag}` : "";
+  if (el.commentStatus) el.commentStatus.textContent = "";
   renderLightboxComments(memory.id);
-  el.lightbox.hidden = false;
+  if (el.lightbox) el.lightbox.hidden = false;
   document.body.style.overflow = "hidden";
 }
 
 function closeLightbox() {
   state.activeMemoryId = null;
-  el.lightbox.hidden = true;
-  el.lightboxImg.src = "";
+  if (el.lightbox) el.lightbox.hidden = true;
+  if (el.lightboxImg) el.lightboxImg.src = "";
   document.body.style.overflow = "";
 }
 
-el.memoryGrid.addEventListener("click", (e) => {
-  const card = e.target.closest(".memory-card");
-  if (!card) return;
-  const id = Number(card.dataset.id);
-  const found = state.memories.find((m) => m.id === id);
-  if (found) openLightbox(found, card.dataset.frame);
-});
+if (el.memoryGrid) {
+  el.memoryGrid.addEventListener("click", (e) => {
+    const card = e.target.closest(".memory-card");
+    if (!card) return;
+    const id = Number(card.dataset.id);
+    const found = state.memories.find((m) => m.id === id);
+    if (found) openLightbox(found, card.dataset.frame);
+  });
+}
 
-el.lightboxClose.addEventListener("click", closeLightbox);
-el.lightbox.addEventListener("click", (e) => {
-  if (e.target === el.lightbox) closeLightbox();
-});
+if (el.lightboxClose) el.lightboxClose.addEventListener("click", closeLightbox);
+if (el.lightbox) {
+  el.lightbox.addEventListener("click", (e) => {
+    if (e.target === el.lightbox) closeLightbox();
+  });
+}
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !el.lightbox.hidden) closeLightbox();
+  if (e.key === "Escape" && el.lightbox && !el.lightbox.hidden) closeLightbox();
 });
 
-el.commentForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!db || !state.activeMemoryId) return;
+if (el.commentForm) {
+  el.commentForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!db || !state.activeMemoryId) return;
 
-  const body = el.commentInput.value.trim();
-  const authorTag = el.commentAuthor.value.trim();
-  if (!body) return;
+    const body = (el.commentInput ? el.commentInput.value : "").trim();
+    const authorTag = (el.commentAuthor ? el.commentAuthor.value : "").trim();
+    if (!body) return;
 
-  el.commentSubmitBtn.disabled = true;
-  el.commentStatus.textContent = "POSTING...";
+    if (el.commentSubmitBtn) el.commentSubmitBtn.disabled = true;
+    if (el.commentStatus) el.commentStatus.textContent = "POSTING...";
 
-  try {
-    const { data: inserted, error } = await db
-      .from("comments")
-      .insert([
-        {
-          memory_id: state.activeMemoryId,
-          author_tag: authorTag || null,
-          body,
-        },
-      ])
-      .select()
-      .single();
-    if (error) throw error;
+    try {
+      const { data: inserted, error } = await db
+        .from("comments")
+        .insert([
+          {
+            memory_id: state.activeMemoryId,
+            author_tag: authorTag || null,
+            body,
+          },
+        ])
+        .select()
+        .single();
+      if (error) throw error;
 
-    if (inserted && !state.comments.some((c) => c.id === inserted.id)) {
-      state.comments.push(inserted);
-      renderLightboxComments(state.activeMemoryId);
-      renderMemories();
+      if (inserted && !state.comments.some((c) => c.id === inserted.id)) {
+        state.comments.push(inserted);
+        renderLightboxComments(state.activeMemoryId);
+        renderMemories();
+      }
+
+      if (el.commentInput) el.commentInput.value = "";
+      if (el.commentStatus) el.commentStatus.textContent = "";
+    } catch (err) {
+      if (el.commentStatus) el.commentStatus.textContent = `FAILED: ${err.message}`;
+    } finally {
+      if (el.commentSubmitBtn) el.commentSubmitBtn.disabled = false;
     }
-
-    el.commentInput.value = "";
-    el.commentStatus.textContent = "";
-  } catch (err) {
-    el.commentStatus.textContent = `FAILED: ${err.message}`;
-  } finally {
-    el.commentSubmitBtn.disabled = false;
-  }
-});
+  });
+}
 
 /* =========================================================
    PHOTO UPLOAD FLOW
    ========================================================= */
-el.openUploadBtn.addEventListener("click", () => {
-  el.uploadDrawer.hidden = !el.uploadDrawer.hidden;
-  if (!el.uploadDrawer.hidden) setTodayDate();
-});
+if (el.openUploadBtn) {
+  el.openUploadBtn.addEventListener("click", () => {
+    if (!el.uploadDrawer) return;
+    el.uploadDrawer.hidden = !el.uploadDrawer.hidden;
+    if (!el.uploadDrawer.hidden) setTodayDate();
+  });
+}
 
-el.closeUploadBtn.addEventListener("click", () => {
-  el.uploadDrawer.hidden = true;
-});
+if (el.closeUploadBtn) {
+  el.closeUploadBtn.addEventListener("click", () => {
+    if (el.uploadDrawer) el.uploadDrawer.hidden = true;
+  });
+}
 
-el.photoInput.addEventListener("change", async () => {
-  const file = el.photoInput.files[0];
-  state.compressedBlob = null;
-  if (!file) {
-    el.photoPreviewWrap.hidden = true;
-    return;
-  }
-
-  el.uploadStatus.textContent = "COMPRESSING PHOTO...";
-  try {
-    const { blob, width, height } = await compressImage(file);
-    state.compressedBlob = blob;
-    el.photoPreview.src = URL.createObjectURL(blob);
-    const kb = Math.round(blob.size / 1024);
-    el.photoMeta.textContent = `READY: ${width}x${height}px (${kb} KB)`;
-    el.photoPreviewWrap.hidden = false;
-    el.uploadStatus.textContent = "";
-  } catch (err) {
-    el.uploadStatus.textContent = err.message;
-  }
-});
-
-el.memoryForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!db) {
-    el.uploadStatus.textContent = "ADD SUPABASE KEYS IN app.js FIRST.";
-    return;
-  }
-  if (!state.compressedBlob) {
-    el.uploadStatus.textContent = "CHOOSE A PHOTO FIRST.";
-    return;
-  }
-
-  const caption = el.captionInput.value.trim();
-  const memoryDate = el.dateInput.value;
-  const locationTag = el.tagInput.value.trim();
-  if (!caption || !memoryDate) return;
-
-  el.uploadSubmitBtn.disabled = true;
-  el.uploadStatus.textContent = "UPLOADING TO ARCHIVE...";
-
-  try {
-    const fileName = `frame_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
-
-    const { error: storageError } = await db.storage
-      .from("memories")
-      .upload(fileName, state.compressedBlob, {
-        contentType: "image/jpeg",
-        cacheControl: "31536000",
-      });
-    if (storageError) throw storageError;
-
-    const { data: urlData } = db.storage.from("memories").getPublicUrl(fileName);
-
-    const { data: inserted, error: dbError } = await db
-      .from("memories")
-      .insert([
-        {
-          image_url: urlData.publicUrl,
-          caption,
-          memory_date: memoryDate,
-          location_tag: locationTag || null,
-        },
-      ])
-      .select()
-      .single();
-    if (dbError) throw dbError;
-
-    if (inserted && !state.memories.some((m) => m.id === inserted.id)) {
-      state.memories.unshift(inserted);
-      renderMemories();
+if (el.photoInput) {
+  el.photoInput.addEventListener("change", async () => {
+    const file = el.photoInput.files[0];
+    state.compressedBlob = null;
+    if (!file) {
+      if (el.photoPreviewWrap) el.photoPreviewWrap.hidden = true;
+      return;
     }
 
-    el.memoryForm.reset();
-    state.compressedBlob = null;
-    el.photoPreviewWrap.hidden = true;
-    el.uploadStatus.textContent = "";
-    el.uploadDrawer.hidden = true;
-  } catch (err) {
-    el.uploadStatus.textContent = `UPLOAD FAILED: ${err.message}`;
-  } finally {
-    el.uploadSubmitBtn.disabled = false;
-  }
-});
+    if (el.uploadStatus) el.uploadStatus.textContent = "COMPRESSING PHOTO...";
+    try {
+      const { blob, width, height } = await compressImage(file);
+      state.compressedBlob = blob;
+      if (el.photoPreview) el.photoPreview.src = URL.createObjectURL(blob);
+      const kb = Math.round(blob.size / 1024);
+      if (el.photoMeta) el.photoMeta.textContent = `READY: ${width}x${height}px (${kb} KB)`;
+      if (el.photoPreviewWrap) el.photoPreviewWrap.hidden = false;
+      if (el.uploadStatus) el.uploadStatus.textContent = "";
+    } catch (err) {
+      if (el.uploadStatus) el.uploadStatus.textContent = err.message;
+    }
+  });
+}
+
+if (el.memoryForm) {
+  el.memoryForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!db) {
+      if (el.uploadStatus) el.uploadStatus.textContent = "ADD SUPABASE KEYS IN app.js FIRST.";
+      return;
+    }
+    if (!state.compressedBlob) {
+      if (el.uploadStatus) el.uploadStatus.textContent = "CHOOSE A PHOTO FIRST.";
+      return;
+    }
+
+    const caption = (el.captionInput ? el.captionInput.value : "").trim();
+    const memoryDate = el.dateInput ? el.dateInput.value : "";
+    const locationTag = (el.tagInput ? el.tagInput.value : "").trim();
+    if (!caption || !memoryDate) return;
+
+    if (el.uploadSubmitBtn) el.uploadSubmitBtn.disabled = true;
+    if (el.uploadStatus) el.uploadStatus.textContent = "UPLOADING TO ARCHIVE...";
+
+    try {
+      const fileName = `frame_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+
+      const { error: storageError } = await db.storage
+        .from("memories")
+        .upload(fileName, state.compressedBlob, {
+          contentType: "image/jpeg",
+          cacheControl: "31536000",
+        });
+      if (storageError) throw storageError;
+
+      const { data: urlData } = db.storage.from("memories").getPublicUrl(fileName);
+
+      const { data: inserted, error: dbError } = await db
+        .from("memories")
+        .insert([
+          {
+            image_url: urlData.publicUrl,
+            caption,
+            memory_date: memoryDate,
+            location_tag: locationTag || null,
+          },
+        ])
+        .select()
+        .single();
+      if (dbError) throw dbError;
+
+      if (inserted && !state.memories.some((m) => m.id === inserted.id)) {
+        state.memories.unshift(inserted);
+        renderMemories();
+      }
+
+      el.memoryForm.reset();
+      state.compressedBlob = null;
+      if (el.photoPreviewWrap) el.photoPreviewWrap.hidden = true;
+      if (el.uploadStatus) el.uploadStatus.textContent = "";
+      if (el.uploadDrawer) el.uploadDrawer.hidden = true;
+    } catch (err) {
+      if (el.uploadStatus) el.uploadStatus.textContent = `UPLOAD FAILED: ${err.message}`;
+    } finally {
+      if (el.uploadSubmitBtn) el.uploadSubmitBtn.disabled = false;
+    }
+  });
+}
 
 /* =========================================================
    ANONYMOUS MESSAGES + COOLDOWN
    ========================================================= */
-el.messageInput.addEventListener("input", () => {
-  el.charCount.textContent = el.messageInput.value.length;
-});
+if (el.messageInput) {
+  el.messageInput.addEventListener("input", () => {
+    if (el.charCount) el.charCount.textContent = el.messageInput.value.length;
+  });
+}
 
 function getRemainingCooldown() {
   const lastTs = Number(localStorage.getItem(STORAGE_COOLDOWN_KEY) || 0);
@@ -527,11 +563,15 @@ function updateCooldownUI() {
   const tick = () => {
     const rem = getRemainingCooldown();
     if (rem > 0) {
-      el.messageSubmitBtn.disabled = true;
-      el.messageSubmitBtn.textContent = `WAIT ${rem}S`;
+      if (el.messageSubmitBtn) {
+        el.messageSubmitBtn.disabled = true;
+        el.messageSubmitBtn.textContent = `WAIT ${rem}S`;
+      }
     } else {
-      el.messageSubmitBtn.disabled = false;
-      el.messageSubmitBtn.textContent = "DROP SLIP";
+      if (el.messageSubmitBtn) {
+        el.messageSubmitBtn.disabled = false;
+        el.messageSubmitBtn.textContent = "DROP SLIP";
+      }
       clearInterval(state.cooldownTimer);
     }
   };
@@ -541,26 +581,4 @@ function updateCooldownUI() {
   }
 }
 
-el.messageForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!db) {
-    el.messageStatus.textContent = "ADD SUPABASE KEYS IN app.js FIRST.";
-    return;
-  }
-  if (getRemainingCooldown() > 0) return;
-
-  const content = el.messageInput.value.trim();
-  if (!content) return;
-
-  el.messageSubmitBtn.disabled = true;
-  el.messageStatus.textContent = "POSTING...";
-
-  try {
-    const { data: inserted, error } = await db
-      .from("messages")
-      .insert([{ content }])
-      .select()
-      .single();
-    if (error) throw error;
-
-    if (inserted &&
+if 
