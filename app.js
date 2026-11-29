@@ -29,9 +29,18 @@ const db = isConfigured
   ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)
   : null;
 
-const state = {
+const state = {  lightboxCommentCount: document.getElementById("lightbox-comment-count"),
+  lightboxCommentList: document.getElementById("lightbox-comment-list"),
+  commentForm: document.getElementById("comment-form"),
+  commentAuthor: document.getElementById("comment-author"),
+  commentInput: document.getElementById("comment-input"),
+  commentSubmitBtn: document.getElementById("comment-submit-btn"),
+  commentStatus: document.getElementById("comment-status"),
+               
   memories: [],
   messages: [],
+  comments: [],
+  activeMemoryId: null,  
   compressedBlob: null,
   cooldownTimer: null,
 };
@@ -231,7 +240,7 @@ el.tabMessages.addEventListener("click", () => switchTab("messages"));
 /* =========================================================
    RENDERING
    ========================================================= */
-function renderMemories() {
+function renderMemories(      const cCount = state.comments.filter((c) => c.memory_id === item.id).length;
   el.memoryCount.textContent = state.memories.length;
 
   if (state.memories.length === 0) {
@@ -244,8 +253,9 @@ function renderMemories() {
   const total = state.memories.length;
 
   el.memoryGrid.innerHTML = state.memories
-    .map((item, idx) => {
+        .map((item, idx) => {
       const frameNum = String(total - idx).padStart(3, "0");
+      const cCount = state.comments.filter((c) => c.memory_id === item.id).length;
       const tagHtml = item.location_tag
         ? `<span class="memory-tag">${escapeHtml(item.location_tag)}</span>`
         : "";
@@ -260,6 +270,7 @@ function renderMemories() {
           </div>
           <p class="memory-caption">${escapeHtml(item.caption)}</p>
           ${tagHtml}
+          <p class="memory-comment-count">${cCount} ${cCount === 1 ? "COMMENT" : "COMMENTS"}</p>
         </article>
       `;
     })
@@ -292,6 +303,93 @@ function renderMessages() {
       `;
     })
     .join("");
+}
+function getCommentsForMemory(memoryId) {
+  return state.comments.filter((c) => c.memory_id === memoryId);
+}
+
+function renderLightboxComments(memoryId) {
+  const list = getCommentsForMemory(memoryId);
+  el.lightboxCommentCount.textContent = list.length;
+
+  if (list.length === 0) {
+    el.lightboxCommentList.innerHTML = `<p class="preview-meta">NO COMMENTS YET. START THE THREAD.</p>`;
+    return;
+  }
+
+  el.lightboxCommentList.innerHTML = list
+    .map(
+      (c) => `
+      <div class="comment-item">
+        <div class="comment-head">
+          <span>${escapeHtml(c.author_tag || "GANGLEADER")}</span>
+          <span>${formatTimestamp(c.created_at)}</span>
+        </div>
+        <p class="comment-body">${escapeHtml(c.body)}</p>
+      </div>
+    `
+    )
+    .join("");
+}
+
+el.commentForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!db || !state.activeMemoryId) return;
+
+  const body = el.commentInput.value.trim();
+  const authorTag = el.commentAuthor.value.trim();
+  if (!body) return;
+
+  el.commentSubmitBtn.disabled = true;
+  el.commentStatus.textContent = "POSTING...";
+
+  try {
+    const { data: inserted, error } = await db
+      .from("comments")
+      .insert([
+        {
+          memory_id: state.activeMemoryId,
+          author_tag: authorTag || null,
+          body,
+        },
+      ])
+      .select()
+      .single();
+    if (error) throw error;
+
+    if (inserted && !state.comments.some((c) => c.id === inserted.id)) {
+      state.comments.push(inserted);
+      renderLightboxComments(state.activeMemoryId);
+      renderMemories();
+    }
+
+    el.commentInput.value = "";
+    el.commentStatus.textContent = "";
+  } catch (err) {
+    el.commentStatus.textContent = `FAILED: ${err.message}`;
+  } finally {
+    el.commentSubmitBtn.disabled = false;
+  }
+});
+
+function openLightbox(memory, frameNum) {
+  state.activeMemoryId = memory.id;
+  el.lightboxIndex.textContent = `FRAME #${frameNum}`;
+  el.lightboxImg.src = memory.image_url;
+  el.lightboxCaption.textContent = memory.caption;
+  el.lightboxDate.textContent = formatDate(memory.memory_date);
+  el.lightboxTag.textContent = memory.location_tag ? `// ${memory.location_tag}` : "";
+  el.commentStatus.textContent = "";
+  renderLightboxComments(memory.id);
+  el.lightbox.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function closeLightbox() {
+  state.activeMemoryId = null;
+  el.lightbox.hidden = true;
+  el.lightboxImg.src = "";
+  document.body.style.overflow = "";
 }
 
 /* =========================================================
