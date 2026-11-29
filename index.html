@@ -205,6 +205,7 @@
     <footer class="site-footer">
       <span>THE GANGLEADERS ARCHIVE</span>
       <span>UNDER SUPERVISION OF PRINCIPAL SIR</span>
+      <span>credit: Bhargab Protim</span>
     </footer>
   </div>
 
@@ -223,7 +224,34 @@
         <div class="lightbox-meta">
           <span id="lightbox-date"></span>
           <span id="lightbox-tag"></span>
+        </div>        <div class="lightbox-comments">
+          <p class="field-label">NOTES ON THIS FRAME (<span id="lightbox-comment-count">0</span>)</p>
+          <div id="lightbox-comment-list" class="comment-list"></div>
+          <form id="comment-form" class="comment-form">
+            <input
+              type="text"
+              id="comment-author"
+              class="ink-input comment-author-input"
+              maxlength="32"
+              placeholder="NICKNAME (OPTIONAL)"
+            />
+            <div class="comment-row">
+              <input
+                type="text"
+                id="comment-input"
+                class="ink-input"
+                maxlength="220"
+                placeholder="Drop a comment on this memory..."
+                required
+              />
+              <button id="comment-submit-btn" type="submit" class="ink-btn ink-btn-primary">
+                POST
+              </button>
+            </div>
+            <p id="comment-status" class="status-text"></p>
+          </form>
         </div>
+
       </div>
     </div>
   </div>
