@@ -733,3 +733,82 @@ img {
   letter-spacing: 0.08em;
   color: var(--muted);
 }
+/* ================= MEMORY CARD COMMENT BADGE ================= */
+.memory-comment-count {
+  margin-top: 8px;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+/* ================= LIGHTBOX COMMENTS ================= */
+.lightbox-inner {
+  overflow-y: auto;
+}
+
+.lightbox-img-wrap {
+  max-height: 44vh;
+  flex-shrink: 0;
+}
+
+.lightbox-img-wrap img {
+  max-height: 44vh;
+}
+
+.lightbox-comments {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 160px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.comment-item {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ink);
+  padding: 8px 10px;
+}
+
+.comment-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.comment-body {
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comment-author-input {
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.comment-row {
+  display: flex;
+  gap: 8px;
+}
+
+.comment-row .ink-input {
+  padding: 8px 10px;
+  font-size: 12px;
+}
