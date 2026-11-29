@@ -3,13 +3,13 @@
    ========================================================= */
 const CONFIG = {
   // 1. Change this to your friend group's secret passcode
-  GROUP_PASSCODE: "gangleaders01",
+  GROUP_PASSCODE: "raghumaksudu",
 
   // 2. Paste your Supabase Project URL (Settings -> API)
-  SUPABASE_URL: "YOUR_SUPABASE_URL",
+  SUPABASE_URL: "https://qrayzofxagiapffimzmp.supabase.co",
 
   // 3. Paste your Supabase anon public key (Settings -> API)
-  SUPABASE_ANON_KEY: "YOUR_SUPABASE_ANON_KEY",
+  SUPABASE_ANON_KEY: "sb_publishable_wueBhafvcGkPKff_X5uXpQ_vyeGJjJb",
 
   // Compression & anti-spam settings
   MAX_IMAGE_DIMENSION: 1200,
