@@ -1,14 +1,16 @@
 /* =========================================================
    THE GANGLEADERS — CONFIG BLOCK (EDIT THESE 3 VALUES)
    ========================================================= */
+const PLACEHOLDER_ANON_KEY = "PASTE_YOUR_SUPABASE_ANON_KEY_HERE";
+
 const CONFIG = {
-  // 1. Change this to your friend group's secret passcode
+  // 1. Change this to your friend group's secret passcode (e.g. "1234")
   GROUP_PASSCODE: "raghumaksudu",
 
   // 2. Paste your Supabase Project URL (Settings -> API)
   SUPABASE_URL: "https://qrayzofxagiapffimzmp.supabase.co",
 
-  // 3. Paste your Supabase anon public key (Settings -> API)
+  // 3. Paste your Supabase anon / publishable key (Settings -> API)
   SUPABASE_ANON_KEY: "sb_publishable_wueBhafvcGkPKff_X5uXpQ_vyeGJjJb",
 
   // Compression & anti-spam settings
@@ -20,13 +22,23 @@ const CONFIG = {
 /* =========================================================
    STATE & SUPABASE INIT
    ========================================================= */
-const isConfigured =
-  Boolean(window.supabase && typeof window.supabase.createClient === "function") &&
-  CONFIG.SUPABASE_URL.startsWith("https://") &&
-  CONFIG.SUPABASE_ANON_KEY !== "sb_publishable_wueBhafvcGkPKff_X5uXpQ_vyeGJjJb" &&
-  CONFIG.SUPABASE_ANON_KEY.length > 20;
+const hasSupabaseLib = Boolean(
+  window.supabase && typeof window.supabase.createClient === "function"
+);
+const hasUrl = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(
+  (CONFIG.SUPABASE_URL || "").trim()
+);
+const hasKey =
+  typeof CONFIG.SUPABASE_ANON_KEY === "string" &&
+  CONFIG.SUPABASE_ANON_KEY.length > 20 &&
+  CONFIG.SUPABASE_ANON_KEY !== PLACEHOLDER_ANON_KEY &&
+  !CONFIG.SUPABASE_ANON_KEY.startsWith("PASTE_");
+
+const isConfigured = hasSupabaseLib && hasUrl && hasKey;
 
 let db = null;
+let realtimeChannel = null;
+
 if (isConfigured) {
   try {
     db = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
@@ -34,6 +46,8 @@ if (isConfigured) {
     console.error("Supabase init error:", err);
     db = null;
   }
+} else {
+  console.warn("Supabase not configured:", { hasSupabaseLib, hasUrl, hasKey });
 }
 
 const state = {
@@ -201,8 +215,14 @@ function compressImage(file) {
 function unlockApp() {
   if (el.gate) el.gate.hidden = true;
   if (el.app) el.app.hidden = false;
+
   if (!db) {
-    if (el.configBanner) el.configBanner.hidden = false;
+    if (el.configBanner) {
+      el.configBanner.hidden = false;
+      el.configBanner.textContent = !hasSupabaseLib
+        ? "SUPABASE LIBRARY FAILED TO LOAD — CHECK YOUR INTERNET OR SCRIPT TAG."
+        : "SETUP MODE: Paste your Supabase URL & Anon Key at the top of app.js.";
+    }
   } else {
     if (el.configBanner) el.configBanner.hidden = true;
     loadAllData();
@@ -213,6 +233,7 @@ function unlockApp() {
 
 function lockApp() {
   localStorage.removeItem(STORAGE_AUTH_KEY);
+  clearInterval(state.cooldownTimer);
   if (el.app) el.app.hidden = true;
   if (el.gate) el.gate.hidden = false;
   if (el.passcodeInput) el.passcodeInput.value = "";
@@ -272,9 +293,11 @@ function renderMemories() {
         const tagHtml = item.location_tag
           ? `<span class="memory-tag">${escapeHtml(item.location_tag)}</span>`
           : "";
-        const cCount = state.comments.filter((c) => c.memory_id === item.id).length;
+        const cCount = state.comments.filter(
+          (c) => String(c.memory_id) === String(item.id)
+        ).length;
         return `
-          <article class="memory-card" data-id="${item.id}" data-frame="${frameNum}">
+          <article class="memory-card" data-id="${escapeHtml(item.id)}" data-frame="${frameNum}">
             <div class="memory-card-top">
               <span>FRAME #${frameNum}</span>
               <span>${formatDate(item.memory_date)}</span>
@@ -326,7 +349,7 @@ function renderMessages() {
    LIGHTBOX & COMMENTS
    ========================================================= */
 function getCommentsForMemory(memoryId) {
-  return state.comments.filter((c) => c.memory_id === memoryId);
+  return state.comments.filter((c) => String(c.memory_id) === String(memoryId));
 }
 
 function renderLightboxComments(memoryId) {
@@ -379,8 +402,7 @@ if (el.memoryGrid) {
   el.memoryGrid.addEventListener("click", (e) => {
     const card = e.target.closest(".memory-card");
     if (!card) return;
-    const id = Number(card.dataset.id);
-    const found = state.memories.find((m) => m.id === id);
+    const found = state.memories.find((m) => String(m.id) === String(card.dataset.id));
     if (found) openLightbox(found, card.dataset.frame);
   });
 }
@@ -398,7 +420,7 @@ document.addEventListener("keydown", (e) => {
 if (el.commentForm) {
   el.commentForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!db || !state.activeMemoryId) return;
+    if (!db || state.activeMemoryId === null) return;
 
     const body = (el.commentInput ? el.commentInput.value : "").trim();
     const authorTag = (el.commentAuthor ? el.commentAuthor.value : "").trim();
@@ -421,7 +443,7 @@ if (el.commentForm) {
         .single();
       if (error) throw error;
 
-      if (inserted && !state.comments.some((c) => c.id === inserted.id)) {
+      if (inserted && !state.comments.some((c) => String(c.id) === String(inserted.id))) {
         state.comments.push(inserted);
         renderLightboxComments(state.activeMemoryId);
         renderMemories();
@@ -525,7 +547,7 @@ if (el.memoryForm) {
         .single();
       if (dbError) throw dbError;
 
-      if (inserted && !state.memories.some((m) => m.id === inserted.id)) {
+      if (inserted && !state.memories.some((m) => String(m.id) === String(inserted.id))) {
         state.memories.unshift(inserted);
         renderMemories();
       }
@@ -581,4 +603,130 @@ function updateCooldownUI() {
   }
 }
 
-if 
+if (el.messageForm) {
+  el.messageForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!db) {
+      if (el.messageStatus) el.messageStatus.textContent = "ADD SUPABASE KEYS IN app.js FIRST.";
+      return;
+    }
+    if (getRemainingCooldown() > 0) {
+      updateCooldownUI();
+      return;
+    }
+
+    const content = (el.messageInput ? el.messageInput.value : "").trim();
+    if (!content) return;
+
+    if (el.messageSubmitBtn) el.messageSubmitBtn.disabled = true;
+    if (el.messageStatus) el.messageStatus.textContent = "DROPPING SLIP...";
+
+    try {
+      const { data: inserted, error } = await db
+        .from("messages")
+        .insert([{ content }])
+        .select()
+        .single();
+      if (error) throw error;
+
+      if (inserted && !state.messages.some((m) => String(m.id) === String(inserted.id))) {
+        state.messages.unshift(inserted);
+        renderMessages();
+      }
+
+      localStorage.setItem(STORAGE_COOLDOWN_KEY, String(Date.now()));
+      if (el.messageInput) el.messageInput.value = "";
+      if (el.charCount) el.charCount.textContent = "0";
+      if (el.messageStatus) el.messageStatus.textContent = "";
+      updateCooldownUI();
+    } catch (err) {
+      if (el.messageStatus) el.messageStatus.textContent = `FAILED: ${err.message}`;
+      if (el.messageSubmitBtn) el.messageSubmitBtn.disabled = false;
+    }
+  });
+}
+
+/* =========================================================
+   SUPABASE LOAD & REALTIME SYNC
+   ========================================================= */
+async function loadAllData() {
+  if (!db) return;
+
+  try {
+    const [memRes, msgRes, comRes] = await Promise.all([
+      db.from("memories").select("*").order("created_at", { ascending: false }),
+      db.from("messages").select("*").order("created_at", { ascending: false }),
+      db.from("comments").select("*").order("created_at", { ascending: true }),
+    ]);
+
+    if (memRes.error) console.error("Failed to load memories:", memRes.error);
+    if (msgRes.error) console.error("Failed to load messages:", msgRes.error);
+    if (comRes.error) console.error("Failed to load comments:", comRes.error);
+
+    state.memories = memRes.data || [];
+    state.messages = msgRes.data || [];
+    state.comments = comRes.data || [];
+
+    renderMemories();
+    renderMessages();
+  } catch (err) {
+    console.error("Archive load error:", err);
+  }
+}
+
+function subscribeRealtime() {
+  if (!db || realtimeChannel) return;
+
+  realtimeChannel = db
+    .channel("gangleaders-realtime")
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "memories" },
+      (payload) => {
+        const item = payload.new;
+        if (item && !state.memories.some((m) => String(m.id) === String(item.id))) {
+          state.memories.unshift(item);
+          renderMemories();
+        }
+      }
+    )
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "messages" },
+      (payload) => {
+        const msg = payload.new;
+        if (msg && !state.messages.some((m) => String(m.id) === String(msg.id))) {
+          state.messages.unshift(msg);
+          renderMessages();
+        }
+      }
+    )
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "comments" },
+      (payload) => {
+        const comment = payload.new;
+        if (comment && !state.comments.some((c) => String(c.id) === String(comment.id))) {
+          state.comments.push(comment);
+          renderMemories();
+          if (
+            state.activeMemoryId !== null &&
+            String(state.activeMemoryId) === String(comment.memory_id)
+          ) {
+            renderLightboxComments(state.activeMemoryId);
+          }
+        }
+      }
+    )
+    .subscribe();
+}
+
+/* =========================================================
+   INIT (AUTO-UNLOCK IF ALREADY AUTHENTICATED)
+   ========================================================= */
+if (localStorage.getItem(STORAGE_AUTH_KEY) === "1") {
+  unlockApp();
+} else {
+  if (el.gate) el.gate.hidden = false;
+  if (el.app) el.app.hidden = true;
+}
