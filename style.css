@@ -1,4 +1,5 @@
-:root {
+:root {[hidden] { display: none !important; }
+       
   --paper: #f4f1ea;
   --paper-card: #fbf9f4;
   --ink: #141414;
