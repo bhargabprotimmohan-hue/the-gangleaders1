@@ -3,13 +3,13 @@
    ========================================================= */
 const CONFIG = {
   // 1. Change this to your friend group's secret passcode
-  GROUP_PASSCODE: "raghumaksudu",
+  GROUP_PASSCODE: "gangleaders01",
 
   // 2. Paste your Supabase Project URL (Settings -> API)
-  SUPABASE_URL: "https://qrayzofxagiapffimzmp.supabase.co",
+  SUPABASE_URL: "YOUR_SUPABASE_URL",
 
   // 3. Paste your Supabase anon public key (Settings -> API)
-  SUPABASE_ANON_KEY: "sb_publishable_wueBhafvcGkPKff_X5uXpQ_vyeGJjJb",
+  SUPABASE_ANON_KEY: "YOUR_SUPABASE_ANON_KEY",
 
   // Compression & anti-spam settings
   MAX_IMAGE_DIMENSION: 1200,
@@ -29,18 +29,11 @@ const db = isConfigured
   ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)
   : null;
 
-const state = {  lightboxCommentCount: document.getElementById("lightbox-comment-count"),
-  lightboxCommentList: document.getElementById("lightbox-comment-list"),
-  commentForm: document.getElementById("comment-form"),
-  commentAuthor: document.getElementById("comment-author"),
-  commentInput: document.getElementById("comment-input"),
-  commentSubmitBtn: document.getElementById("comment-submit-btn"),
-  commentStatus: document.getElementById("comment-status"),
-               
+const state = {
   memories: [],
   messages: [],
   comments: [],
-  activeMemoryId: null,  
+  activeMemoryId: null,
   compressedBlob: null,
   cooldownTimer: null,
 };
@@ -98,6 +91,13 @@ const el = {
   lightboxCaption: document.getElementById("lightbox-caption"),
   lightboxDate: document.getElementById("lightbox-date"),
   lightboxTag: document.getElementById("lightbox-tag"),
+  lightboxCommentCount: document.getElementById("lightbox-comment-count"),
+  lightboxCommentList: document.getElementById("lightbox-comment-list"),
+  commentForm: document.getElementById("comment-form"),
+  commentAuthor: document.getElementById("comment-author"),
+  commentInput: document.getElementById("comment-input"),
+  commentSubmitBtn: document.getElementById("comment-submit-btn"),
+  commentStatus: document.getElementById("comment-status"),
 };
 
 /* =========================================================
@@ -240,7 +240,7 @@ el.tabMessages.addEventListener("click", () => switchTab("messages"));
 /* =========================================================
    RENDERING
    ========================================================= */
-function renderMemories(      const cCount = state.comments.filter((c) => c.memory_id === item.id).length;
+function renderMemories() {
   el.memoryCount.textContent = state.memories.length;
 
   if (state.memories.length === 0) {
@@ -253,12 +253,12 @@ function renderMemories(      const cCount = state.comments.filter((c) => c.memo
   const total = state.memories.length;
 
   el.memoryGrid.innerHTML = state.memories
-        .map((item, idx) => {
+    .map((item, idx) => {
       const frameNum = String(total - idx).padStart(3, "0");
-      const cCount = state.comments.filter((c) => c.memory_id === item.id).length;
       const tagHtml = item.location_tag
         ? `<span class="memory-tag">${escapeHtml(item.location_tag)}</span>`
         : "";
+      const cCount = state.comments.filter((c) => c.memory_id === item.id).length;
       return `
         <article class="memory-card" data-id="${item.id}" data-frame="${frameNum}">
           <div class="memory-card-top">
@@ -304,6 +304,10 @@ function renderMessages() {
     })
     .join("");
 }
+
+/* =========================================================
+   LIGHTBOX & COMMENTS
+   ========================================================= */
 function getCommentsForMemory(memoryId) {
   return state.comments.filter((c) => c.memory_id === memoryId);
 }
@@ -331,6 +335,42 @@ function renderLightboxComments(memoryId) {
     )
     .join("");
 }
+
+function openLightbox(memory, frameNum) {
+  state.activeMemoryId = memory.id;
+  el.lightboxIndex.textContent = `FRAME #${frameNum}`;
+  el.lightboxImg.src = memory.image_url;
+  el.lightboxCaption.textContent = memory.caption;
+  el.lightboxDate.textContent = formatDate(memory.memory_date);
+  el.lightboxTag.textContent = memory.location_tag ? `// ${memory.location_tag}` : "";
+  el.commentStatus.textContent = "";
+  renderLightboxComments(memory.id);
+  el.lightbox.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function closeLightbox() {
+  state.activeMemoryId = null;
+  el.lightbox.hidden = true;
+  el.lightboxImg.src = "";
+  document.body.style.overflow = "";
+}
+
+el.memoryGrid.addEventListener("click", (e) => {
+  const card = e.target.closest(".memory-card");
+  if (!card) return;
+  const id = Number(card.dataset.id);
+  const found = state.memories.find((m) => m.id === id);
+  if (found) openLightbox(found, card.dataset.frame);
+});
+
+el.lightboxClose.addEventListener("click", closeLightbox);
+el.lightbox.addEventListener("click", (e) => {
+  if (e.target === el.lightbox) closeLightbox();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !el.lightbox.hidden) closeLightbox();
+});
 
 el.commentForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -370,61 +410,6 @@ el.commentForm.addEventListener("submit", async (e) => {
   } finally {
     el.commentSubmitBtn.disabled = false;
   }
-});
-
-function openLightbox(memory, frameNum) {
-  state.activeMemoryId = memory.id;
-  el.lightboxIndex.textContent = `FRAME #${frameNum}`;
-  el.lightboxImg.src = memory.image_url;
-  el.lightboxCaption.textContent = memory.caption;
-  el.lightboxDate.textContent = formatDate(memory.memory_date);
-  el.lightboxTag.textContent = memory.location_tag ? `// ${memory.location_tag}` : "";
-  el.commentStatus.textContent = "";
-  renderLightboxComments(memory.id);
-  el.lightbox.hidden = false;
-  document.body.style.overflow = "hidden";
-}
-
-function closeLightbox() {
-  state.activeMemoryId = null;
-  el.lightbox.hidden = true;
-  el.lightboxImg.src = "";
-  document.body.style.overflow = "";
-}
-
-/* =========================================================
-   LIGHTBOX
-   ========================================================= */
-function openLightbox(memory, frameNum) {
-  el.lightboxIndex.textContent = `FRAME #${frameNum}`;
-  el.lightboxImg.src = memory.image_url;
-  el.lightboxCaption.textContent = memory.caption;
-  el.lightboxDate.textContent = formatDate(memory.memory_date);
-  el.lightboxTag.textContent = memory.location_tag ? `// ${memory.location_tag}` : "";
-  el.lightbox.hidden = false;
-  document.body.style.overflow = "hidden";
-}
-
-function closeLightbox() {
-  el.lightbox.hidden = true;
-  el.lightboxImg.src = "";
-  document.body.style.overflow = "";
-}
-
-el.memoryGrid.addEventListener("click", (e) => {
-  const card = e.target.closest(".memory-card");
-  if (!card) return;
-  const id = Number(card.dataset.id);
-  const found = state.memories.find((m) => m.id === id);
-  if (found) openLightbox(found, card.dataset.frame);
-});
-
-el.lightboxClose.addEventListener("click", closeLightbox);
-el.lightbox.addEventListener("click", (e) => {
-  if (e.target === el.lightbox) closeLightbox();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !el.lightbox.hidden) closeLightbox();
 });
 
 /* =========================================================
@@ -578,72 +563,4 @@ el.messageForm.addEventListener("submit", async (e) => {
       .single();
     if (error) throw error;
 
-    if (inserted && !state.messages.some((m) => m.id === inserted.id)) {
-      state.messages.unshift(inserted);
-      renderMessages();
-    }
-
-    localStorage.setItem(STORAGE_COOLDOWN_KEY, String(Date.now()));
-    el.messageInput.value = "";
-    el.charCount.textContent = "0";
-    el.messageStatus.textContent = "DROPPED.";
-    setTimeout(() => (el.messageStatus.textContent = ""), 2500);
-    updateCooldownUI();
-  } catch (err) {
-    el.messageStatus.textContent = `ERROR: ${err.message}`;
-    el.messageSubmitBtn.disabled = false;
-  }
-});
-
-/* =========================================================
-   SUPABASE FETCH & REALTIME SYNC
-   ========================================================= */
-async function loadAllData() {
-  const [memRes, msgRes] = await Promise.all([
-    db.from("memories").select("*").order("created_at", { ascending: false }),
-    db.from("messages").select("*").order("created_at", { ascending: false }),
-  ]);
-
-  if (!memRes.error && memRes.data) {
-    state.memories = memRes.data;
-    renderMemories();
-  }
-  if (!msgRes.error && msgRes.data) {
-    state.messages = msgRes.data;
-    renderMessages();
-  }
-}
-
-function subscribeRealtime() {
-  db.channel("gangleaders-live")
-    .on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "memories" },
-      (payload) => {
-        if (!state.memories.some((m) => m.id === payload.new.id)) {
-          state.memories.unshift(payload.new);
-          renderMemories();
-        }
-      }
-    )
-    .on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "messages" },
-      (payload) => {
-        if (!state.messages.some((m) => m.id === payload.new.id)) {
-          state.messages.unshift(payload.new);
-          renderMessages();
-        }
-      }
-    )
-    .subscribe();
-}
-
-/* =========================================================
-   BOOT
-   ========================================================= */
-setTodayDate();
-if (localStorage.getItem(STORAGE_AUTH_KEY) === "1") {
-  unlockApp();
-    }
-  
+    if (inserted &&
