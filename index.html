@@ -3,169 +3,158 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>THE GANGLEADERS — Private Archive</title>
+  <title>The Gangleaders — Private Archive</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,700;0,800;1,700&display=swap"
     rel="stylesheet"
   />
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-  <!-- PASSCODE GATE -->
-  <section id="gate" class="gate" aria-label="Group Passcode Gate">
+  <!-- ================= PASSCODE GATE ================= -->
+  <section id="gate" class="gate-screen" aria-label="Passcode Gate">
     <div class="gate-card">
-      <div class="gate-topline">
-        <span>ISSUE NO. 01</span>
-        <span>MEMBERS ONLY</span>
+      <div class="mascot-badge">
+        <img
+          src="principal.jpg"
+          alt="Principal Sir — Encho-sensei"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+        />
+        <div class="mascot-fallback" style="display: none;">ENCHO</div>
       </div>
 
-      <figure class="boss-polaroid">
-        <span class="tape tape-top" aria-hidden="true"></span>
-        <div class="boss-photo-frame">
-          <img
-            src="principal.jpg"
-            alt="Principal Sir — Boss of The Gangleaders"
-            class="boss-img"
-          />
-          <span class="boss-stamp">APPROVED BY THE BOSS</span>
-        </div>
-        <figcaption class="boss-caption">
-          FIG. 00 — ENCHO-SENSEI // OFFICIAL CLEARANCE REQUIRED
-        </figcaption>
-      </figure>
-
+      <p class="eyebrow">PRIVATE ARCHIVE // EST. NOW</p>
       <h1 class="gate-title">The Gangleaders</h1>
-      <p class="gate-sub">PRIVATE PHOTO ARCHIVE &amp; ANONYMOUS DROPBOX</p>
+      <p class="gate-sub">UNDER SUPERVISION OF PRINCIPAL SIR</p>
 
       <form id="gate-form" class="gate-form" autocomplete="off">
         <label for="passcode-input" class="field-label">ENTER GROUP PASSCODE</label>
-        <div class="gate-input-row">
-          <input
-            type="password"
-            id="passcode-input"
-            class="ink-input"
-            placeholder="••••••••"
-            required
-          />
-          <button type="submit" class="ink-btn ink-btn-primary">ENTER</button>
-        </div>
-        <p id="gate-error" class="form-error" role="alert" hidden></p>
+        <input
+          type="password"
+          id="passcode-input"
+          class="ink-input"
+          placeholder="••••••••"
+          required
+        />
+        <button type="submit" class="ink-btn ink-btn-primary">ENTER ARCHIVE</button>
+        <p id="gate-error" class="error-text" hidden></p>
       </form>
     </div>
   </section>
 
-  <!-- MAIN SITE -->
-  <div id="app" class="app" hidden>
+  <!-- ================= MAIN ARCHIVE APP ================= -->
+  <div id="app" class="app-shell" hidden>
     <div id="config-banner" class="config-banner" hidden>
       SETUP MODE: Paste your Supabase URL &amp; Anon Key at the top of <code>app.js</code> to enable live multi-phone sync.
     </div>
 
-    <header class="masthead">
-      <div class="masthead-inner">
-        <div class="brand-block">
-          <div class="boss-badge" title="Approved by Principal Sir">
-            <img src="principal.jpg" alt="Principal Sir Emblem" />
-          </div>
-          <div class="brand-text">
-            <p class="eyebrow">PRIVATE ARCHIVE // EST. NOW</p>
-            <h1 class="site-title">The Gangleaders</h1>
-          </div>
+    <header class="site-header">
+      <div class="brand-row">
+        <img
+          src="principal.jpg"
+          alt="Principal Sir"
+          class="header-mascot"
+          onerror="this.style.display='none';"
+        />
+        <div>
+          <p class="eyebrow">PRIVATE ARCHIVE // EST. NOW</p>
+          <h1 class="site-title">The Gangleaders</h1>
         </div>
-
-        <button id="lock-btn" class="ink-btn ink-btn-ghost" type="button" title="Lock archive">
-          LOCK
-        </button>
       </div>
-
-      <nav class="zine-nav" aria-label="Sections">
-        <button id="tab-memories" class="nav-tab is-active" type="button">
-          01 / MEMORY WALL <span id="memory-count" class="count-pill">0</span>
-        </button>
-        <button id="tab-messages" class="nav-tab" type="button">
-          02 / ANON SLIPS <span id="message-count" class="count-pill">0</span>
-        </button>
-      </nav>
+      <button id="lock-btn" class="ink-btn ink-btn-ghost" type="button">LOCK</button>
     </header>
 
+    <nav class="tab-bar" aria-label="Archive Sections">
+      <button id="tab-memories" class="tab-btn is-active" type="button">
+        <span>01 / MEMORY WALL</span>
+        <span id="memory-count" class="tab-badge">0</span>
+      </button>
+      <button id="tab-messages" class="tab-btn" type="button">
+        <span>02 / ANON SLIPS</span>
+        <span id="message-count" class="tab-badge">0</span>
+      </button>
+    </nav>
+
     <main class="container">
-      <!-- PANEL 01: PHOTO & MEMORY WALL -->
+      <!-- ================= 01 / MEMORY WALL ================= -->
       <section id="panel-memories" class="panel">
         <div class="section-bar">
           <div>
             <h2 class="section-heading">Contact Sheet</h2>
-            <p class="section-meta">CLICK ANY FRAME TO INSPECT FULL RESOLUTION</p>
+            <p class="section-meta">SHARED FRAMES. ZERO ALGORITHMS.</p>
           </div>
           <button id="open-upload-btn" class="ink-btn ink-btn-primary" type="button">
             + ADD PHOTO
           </button>
         </div>
 
-        <!-- Upload Drawer -->
-        <div id="upload-drawer" class="drawer" hidden>
-          <div class="drawer-header">
-            <span>NEW ARCHIVE ENTRY</span>
-            <button id="close-upload-btn" class="text-btn" type="button">CLOSE [X]</button>
+        <div id="upload-drawer" class="upload-drawer" hidden>
+          <div class="drawer-head">
+            <span class="field-label">NEW ARCHIVE ENTRY</span>
+            <button id="close-upload-btn" class="ink-btn ink-btn-ghost" type="button">CANCEL</button>
           </div>
 
-          <form id="memory-form" class="zine-form">
-            <div class="form-group">
-              <label for="photo-input" class="field-label">PHOTO FILE (AUTO-COMPRESSED FOR MOBILE)</label>
-              <input type="file" id="photo-input" accept="image/*" required class="file-input" />
-              <div id="photo-preview-wrap" class="preview-wrap" hidden>
-                <img id="photo-preview" alt="Selected photo preview" />
-                <span id="photo-meta" class="preview-meta"></span>
-              </div>
+          <form id="memory-form" class="stack-form">
+            <div>
+              <label for="photo-input" class="field-label">PHOTO FILE</label>
+              <input
+                type="file"
+                id="photo-input"
+                class="ink-input"
+                accept="image/*"
+                required
+              />
             </div>
 
-            <div class="form-group">
-              <label for="caption-input" class="field-label">CAPTION / MEMORY</label>
+            <div id="photo-preview-wrap" class="preview-wrap" hidden>
+              <img id="photo-preview" src="" alt="Compressed preview" />
+              <p id="photo-meta" class="preview-meta"></p>
+            </div>
+
+            <div>
+              <label for="caption-input" class="field-label">CAPTION</label>
               <input
                 type="text"
                 id="caption-input"
                 class="ink-input"
-                maxlength="220"
+                maxlength="160"
                 placeholder="What happened here?"
                 required
               />
             </div>
 
-            <div class="form-row-2">
-              <div class="form-group">
-                <label for="date-input" class="field-label">DATE</label>
-                <input type="date" id="date-input" class="ink-input" required />
-              </div>
-              <div class="form-group">
-                <label for="tag-input" class="field-label">WHO / WHERE (OPTIONAL)</label>
-                <input
-                  type="text"
-                  id="tag-input"
-                  class="ink-input"
-                  maxlength="60"
-                  placeholder="e.g. Rooftop, Whole Squad"
-                />
-              </div>
+            <div>
+              <label for="date-input" class="field-label">DATE</label>
+              <input type="date" id="date-input" class="ink-input" required />
             </div>
 
-            <div class="form-actions">
-              <p id="upload-status" class="status-text"></p>
-              <button id="upload-submit-btn" type="submit" class="ink-btn ink-btn-primary">
-                PUBLISH TO WALL
-              </button>
+            <div>
+              <label for="tag-input" class="field-label">WHO / WHERE (OPTIONAL)</label>
+              <input
+                type="text"
+                id="tag-input"
+                class="ink-input"
+                maxlength="48"
+                placeholder="e.g. Rooftop, Whole Squad"
+              />
             </div>
+
+            <p id="upload-status" class="status-text"></p>
+            <button id="upload-submit-btn" type="submit" class="ink-btn ink-btn-primary">
+              PUBLISH TO WALL
+            </button>
           </form>
         </div>
 
-        <!-- Photo Grid -->
         <div id="memory-grid" class="memory-grid"></div>
         <p id="memory-empty" class="empty-state" hidden>
-          NO FRAMES ON THE ROLL YET. HIT "+ ADD PHOTO" TO DROP THE FIRST MEMORY.
+          NO FRAMES DEVELOPED YET. TAP "+ ADD PHOTO" ABOVE.
         </p>
       </section>
 
-      <!-- PANEL 02: ANONYMOUS MESSAGE SPACE -->
+      <!-- ================= 02 / ANON SLIPS ================= -->
       <section id="panel-messages" class="panel" hidden>
         <div class="section-bar">
           <div>
@@ -209,7 +198,7 @@
     </footer>
   </div>
 
-  <!-- FULLSCREEN LIGHTBOX -->
+  <!-- ================= FULLSCREEN LIGHTBOX ================= -->
   <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo Viewer">
     <div class="lightbox-inner">
       <div class="lightbox-bar">
@@ -224,7 +213,9 @@
         <div class="lightbox-meta">
           <span id="lightbox-date"></span>
           <span id="lightbox-tag"></span>
-        </div>        <div class="lightbox-comments">
+        </div>
+
+        <div class="lightbox-comments">
           <p class="field-label">NOTES ON THIS FRAME (<span id="lightbox-comment-count">0</span>)</p>
           <div id="lightbox-comment-list" class="comment-list"></div>
           <form id="comment-form" class="comment-form">
@@ -251,11 +242,11 @@
             <p id="comment-status" class="status-text"></p>
           </form>
         </div>
-
       </div>
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body>
 </html>
