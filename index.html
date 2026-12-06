@@ -4,18 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>The Gangleaders — Private Archive</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <meta name="description" content="A private shared archive for The Gangleaders — memory wall, anonymous slips, under supervision of Principal Sir." />
+  <meta name="theme-color" content="#f4f1ea" />
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" />
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,700;0,800;1,700&display=swap"
+    href="[https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700&display=swap](https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700&display=swap)"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=4" />
-  <style>
-    [hidden] {
-      display: none !important;
-    }
-  </style>
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
   <!-- ================= PASSCODE GATE ================= -->
@@ -55,32 +52,37 @@
       SETUP MODE: Paste your Supabase URL &amp; Anon Key at the top of <code>app.js</code> to enable live multi-phone sync.
     </div>
 
-    <header class="site-header">
-      <div class="brand-row">
-        <img
-          src="principal.jpg"
-          alt="Principal Sir"
-          class="header-mascot"
-          onerror="this.style.display='none';"
-        />
-        <div>
-          <p class="eyebrow">PRIVATE ARCHIVE // EST. NOW</p>
-          <h1 class="site-title">The Gangleaders</h1>
+    <div class="site-top">
+      <header class="site-header">
+        <div class="brand-row">
+          <div class="brand-mascot-wrap">
+            <img
+              src="principal.jpg"
+              alt="Principal Sir"
+              class="header-mascot"
+              onerror="this.style.display='none'; this.nextElementSibling.hidden=false;"
+            />
+            <div class="header-mascot-fallback" hidden>ENCHO</div>
+          </div>
+          <div>
+            <p class="eyebrow">PRIVATE ARCHIVE // EST. NOW</p>
+            <h1 class="site-title">The Gangleaders</h1>
+          </div>
         </div>
-      </div>
-      <button id="lock-btn" class="ink-btn ink-btn-ghost" type="button">LOCK</button>
-    </header>
+        <button id="lock-btn" class="ink-btn ink-btn-ghost" type="button">LOCK</button>
+      </header>
 
-    <nav class="tab-bar" aria-label="Archive Sections">
-      <button id="tab-memories" class="tab-btn is-active" type="button">
-        <span>01 / MEMORY WALL</span>
-        <span id="memory-count" class="tab-badge">0</span>
-      </button>
-      <button id="tab-messages" class="tab-btn" type="button">
-        <span>02 / ANON SLIPS</span>
-        <span id="message-count" class="tab-badge">0</span>
-      </button>
-    </nav>
+      <nav class="tab-bar" aria-label="Archive Sections">
+        <button id="tab-memories" class="tab-btn is-active" type="button">
+          <span>01 / MEMORY WALL</span>
+          <span id="memory-count" class="tab-badge">0</span>
+        </button>
+        <button id="tab-messages" class="tab-btn" type="button">
+          <span>02 / ANON SLIPS</span>
+          <span id="message-count" class="tab-badge">0</span>
+        </button>
+      </nav>
+    </div>
 
     <main class="container">
       <!-- ================= 01 / MEMORY WALL ================= -->
@@ -114,7 +116,7 @@
             </div>
 
             <div id="photo-preview-wrap" class="preview-wrap" hidden>
-              <img id="photo-preview" src="" alt="Compressed preview" />
+              <img id="photo-preview" alt="Compressed preview" />
               <p id="photo-meta" class="preview-meta"></p>
             </div>
 
@@ -211,13 +213,40 @@
         <button id="lightbox-close" class="ink-btn ink-btn-light" type="button">CLOSE [ESC]</button>
       </div>
       <div class="lightbox-img-wrap">
-        <img id="lightbox-img" src="" alt="Full memory view" />
+        <img id="lightbox-img" alt="Full memory view" />
       </div>
       <div class="lightbox-details">
         <p id="lightbox-caption" class="lightbox-caption"></p>
         <div class="lightbox-meta">
           <span id="lightbox-date"></span>
           <span id="lightbox-tag"></span>
+        </div>
+
+        <div class="lightbox-actions">
+          <button id="lightbox-edit-btn" class="ink-btn ink-btn-ghost" type="button">EDIT FRAME</button>
+          <button id="lightbox-delete-btn" class="ink-btn ink-btn-danger" type="button">DELETE FRAME</button>
+        </div>
+
+        <div id="lightbox-edit" class="lightbox-edit" hidden>
+          <form id="lightbox-edit-form" class="stack-form">
+            <div>
+              <label for="edit-caption" class="field-label">CAPTION</label>
+              <input type="text" id="edit-caption" class="ink-input" maxlength="160" required />
+            </div>
+            <div>
+              <label for="edit-date" class="field-label">DATE</label>
+              <input type="date" id="edit-date" class="ink-input" required />
+            </div>
+            <div>
+              <label for="edit-tag" class="field-label">WHO / WHERE (OPTIONAL)</label>
+              <input type="text" id="edit-tag" class="ink-input" maxlength="48" />
+            </div>
+            <p id="edit-status" class="status-text"></p>
+            <div class="inline-edit-actions">
+              <button id="edit-cancel-btn" class="ink-btn ink-btn-ghost" type="button">CANCEL</button>
+              <button id="edit-save-btn" class="ink-btn ink-btn-primary" type="submit">SAVE CHANGES</button>
+            </div>
+          </form>
         </div>
 
         <div class="lightbox-comments">
@@ -251,7 +280,7 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=4"></script>
+  <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
