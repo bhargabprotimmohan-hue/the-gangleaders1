@@ -7,10 +7,10 @@ const CONFIG = {
   // 1. Change this to your friend group's secret passcode (e.g. "1234")
   GROUP_PASSCODE: "raghumaksudu",
 
-  // 2. Paste your Supabase Project URL (Settings -> API)
+  // 2. Supabase Project URL (Settings -> API)
   SUPABASE_URL: "https://qrayzofxagiapffimzmp.supabase.co",
 
-  // 3. Paste your Supabase anon / publishable key (Settings -> API)
+  // 3. Supabase publishable / anon key (Settings -> API)
   SUPABASE_ANON_KEY: "sb_publishable_wueBhafvcGkPKff_X5uXpQ_vyeGJjJb",
 
   // Compression & anti-spam settings
@@ -55,7 +55,9 @@ const state = {
   messages: [],
   comments: [],
   activeMemoryId: null,
+  editingCommentId: null,
   compressedBlob: null,
+  previewObjectUrl: null,
   cooldownTimer: null,
 };
 
@@ -112,6 +114,18 @@ const el = {
   lightboxCaption: document.getElementById("lightbox-caption"),
   lightboxDate: document.getElementById("lightbox-date"),
   lightboxTag: document.getElementById("lightbox-tag"),
+
+  lightboxEditBtn: document.getElementById("lightbox-edit-btn"),
+  lightboxDeleteBtn: document.getElementById("lightbox-delete-btn"),
+  lightboxEdit: document.getElementById("lightbox-edit"),
+  lightboxEditForm: document.getElementById("lightbox-edit-form"),
+  editCaption: document.getElementById("edit-caption"),
+  editDate: document.getElementById("edit-date"),
+  editTag: document.getElementById("edit-tag"),
+  editStatus: document.getElementById("edit-status"),
+  editCancelBtn: document.getElementById("edit-cancel-btn"),
+  editSaveBtn: document.getElementById("edit-save-btn"),
+
   lightboxCommentCount: document.getElementById("lightbox-comment-count"),
   lightboxCommentList: document.getElementById("lightbox-comment-list"),
   commentForm: document.getElementById("comment-form"),
@@ -131,6 +145,10 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function sameId(a, b) {
+  return String(a) === String(b);
 }
 
 function formatDate(dateStr) {
@@ -162,6 +180,30 @@ function setTodayDate() {
   const mm = String(today.getMonth() + 1).padStart(2, "0");
   const dd = String(today.getDate()).padStart(2, "0");
   el.dateInput.value = `${yyyy}-${mm}-${dd}`;
+}
+
+function extractStoragePath(publicUrl) {
+  if (!publicUrl) return null;
+  const marker = "/storage/v1/object/public/memories/";
+  const idx = publicUrl.indexOf(marker);
+  if (idx === -1) return null;
+  return decodeURIComponent(publicUrl.slice(idx + marker.length).split("?")[0]);
+}
+
+function clearPhotoPreview() {
+  if (state.previewObjectUrl) {
+    URL.revokeObjectURL(state.previewObjectUrl);
+    state.previewObjectUrl = null;
+  }
+  state.compressedBlob = null;
+  if (el.photoPreview) el.photoPreview.removeAttribute("src");
+  if (el.photoPreviewWrap) el.photoPreviewWrap.hidden = true;
+}
+
+function getFrameNumber(memoryId) {
+  const idx = state.memories.findIndex((m) => sameId(m.id, memoryId));
+  if (idx === -1) return "000";
+  return String(state.memories.length - idx).padStart(3, "0");
 }
 
 /* =========================================================
@@ -220,7 +262,7 @@ function unlockApp() {
     if (el.configBanner) {
       el.configBanner.hidden = false;
       el.configBanner.textContent = !hasSupabaseLib
-        ? "SUPABASE LIBRARY FAILED TO LOAD — CHECK YOUR INTERNET OR SCRIPT TAG."
+        ? "SUPABASE LIBRARY FAILED TO LOAD — CHECK INTERNET OR SCRIPT TAG."
         : "SETUP MODE: Paste your Supabase URL & Anon Key at the top of app.js.";
     }
   } else {
@@ -234,6 +276,7 @@ function unlockApp() {
 function lockApp() {
   localStorage.removeItem(STORAGE_AUTH_KEY);
   clearInterval(state.cooldownTimer);
+  closeLightbox();
   if (el.app) el.app.hidden = true;
   if (el.gate) el.gate.hidden = false;
   if (el.passcodeInput) el.passcodeInput.value = "";
@@ -293,11 +336,16 @@ function renderMemories() {
         const tagHtml = item.location_tag
           ? `<span class="memory-tag">${escapeHtml(item.location_tag)}</span>`
           : "";
-        const cCount = state.comments.filter(
-          (c) => String(c.memory_id) === String(item.id)
-        ).length;
+        const cCount = state.comments.filter((c) => sameId(c.memory_id, item.id)).length;
         return `
-          <article class="memory-card" data-id="${escapeHtml(item.id)}" data-frame="${frameNum}">
+          <article
+            class="memory-card"
+            data-id="${escapeHtml(item.id)}"
+            data-frame="${frameNum}"
+            tabindex="0"
+            role="button"
+            aria-label="Open Frame ${frameNum}: ${escapeHtml(item.caption)}"
+          >
             <div class="memory-card-top">
               <span>FRAME #${frameNum}</span>
               <span>${formatDate(item.memory_date)}</span>
@@ -332,7 +380,7 @@ function renderMessages() {
       .map((msg, idx) => {
         const slipNum = String(total - idx).padStart(3, "0");
         return `
-          <article class="slip-card">
+          <article class="slip-card" data-id="${escapeHtml(msg.id)}">
             <div class="slip-header">
               <span>SLIP #${slipNum} // ANONYMOUS</span>
               <span>${formatTimestamp(msg.created_at)}</span>
@@ -346,10 +394,21 @@ function renderMessages() {
 }
 
 /* =========================================================
-   LIGHTBOX & COMMENTS
+   LIGHTBOX, EDIT/DELETE FRAME & COMMENTS
    ========================================================= */
 function getCommentsForMemory(memoryId) {
-  return state.comments.filter((c) => String(c.memory_id) === String(memoryId));
+  return state.comments.filter((c) => sameId(c.memory_id, memoryId));
+}
+
+function populateLightboxDetails(memory) {
+  if (!memory) return;
+  if (el.lightboxIndex) el.lightboxIndex.textContent = `FRAME #${getFrameNumber(memory.id)}`;
+  if (el.lightboxImg) el.lightboxImg.src = memory.image_url;
+  if (el.lightboxCaption) el.lightboxCaption.textContent = memory.caption;
+  if (el.lightboxDate) el.lightboxDate.textContent = formatDate(memory.memory_date);
+  if (el.lightboxTag) {
+    el.lightboxTag.textContent = memory.location_tag ? `// ${memory.location_tag}` : "";
+  }
 }
 
 function renderLightboxComments(memoryId) {
@@ -364,28 +423,76 @@ function renderLightboxComments(memoryId) {
   }
 
   el.lightboxCommentList.innerHTML = list
-    .map(
-      (c) => `
-      <div class="comment-item">
-        <div class="comment-head">
-          <span>${escapeHtml(c.author_tag || "GANGLEADER")}</span>
-          <span>${formatTimestamp(c.created_at)}</span>
+    .map((c) => {
+      const isEditing =
+        state.editingCommentId !== null && sameId(state.editingCommentId, c.id);
+
+      if (isEditing) {
+        return `
+          <div class="comment-item" data-comment-id="${escapeHtml(c.id)}">
+            <div class="comment-head">
+              <span>${escapeHtml(c.author_tag || "GANGLEADER")}</span>
+              <span>${formatTimestamp(c.created_at)}</span>
+            </div>
+            <form class="inline-edit" data-comment-id="${escapeHtml(c.id)}">
+              <textarea
+                class="ink-textarea inline-edit-text"
+                maxlength="220"
+                required
+              >${escapeHtml(c.body)}</textarea>
+              <div class="inline-edit-actions">
+                <span class="status-text inline-edit-status"></span>
+                <button type="button" class="ink-btn ink-btn-ghost" data-action="cancel-comment-edit">
+                  CANCEL
+                </button>
+                <button type="submit" class="ink-btn ink-btn-primary">
+                  SAVE
+                </button>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="comment-item" data-comment-id="${escapeHtml(c.id)}">
+          <div class="comment-head">
+            <span>${escapeHtml(c.author_tag || "GANGLEADER")}</span>
+            <span class="comment-head-right">
+              <span>${formatTimestamp(c.created_at)}</span>
+              <button
+                type="button"
+                class="mini-btn"
+                data-action="edit-comment"
+                data-comment-id="${escapeHtml(c.id)}"
+              >EDIT</button>
+              <button
+                type="button"
+                class="mini-btn mini-btn-danger"
+                data-action="delete-comment"
+                data-comment-id="${escapeHtml(c.id)}"
+              >DEL</button>
+            </span>
+          </div>
+          <p class="comment-body">${escapeHtml(c.body)}</p>
         </div>
-        <p class="comment-body">${escapeHtml(c.body)}</p>
-      </div>
-    `
-    )
+      `;
+    })
     .join("");
 }
 
-function openLightbox(memory, frameNum) {
+function openLightbox(memory) {
   state.activeMemoryId = memory.id;
-  if (el.lightboxIndex) el.lightboxIndex.textContent = `FRAME #${frameNum}`;
-  if (el.lightboxImg) el.lightboxImg.src = memory.image_url;
-  if (el.lightboxCaption) el.lightboxCaption.textContent = memory.caption;
-  if (el.lightboxDate) el.lightboxDate.textContent = formatDate(memory.memory_date);
-  if (el.lightboxTag) el.lightboxTag.textContent = memory.location_tag ? `// ${memory.location_tag}` : "";
+  state.editingCommentId = null;
+
+  populateLightboxDetails(memory);
+
+  // Reset edit & comment forms cleanly on open
+  if (el.lightboxEdit) el.lightboxEdit.hidden = true;
+  if (el.editStatus) el.editStatus.textContent = "";
+  if (el.commentInput) el.commentInput.value = "";
   if (el.commentStatus) el.commentStatus.textContent = "";
+
   renderLightboxComments(memory.id);
   if (el.lightbox) el.lightbox.hidden = false;
   document.body.style.overflow = "hidden";
@@ -393,17 +500,30 @@ function openLightbox(memory, frameNum) {
 
 function closeLightbox() {
   state.activeMemoryId = null;
+  state.editingCommentId = null;
+  if (el.lightboxEdit) el.lightboxEdit.hidden = true;
   if (el.lightbox) el.lightbox.hidden = true;
-  if (el.lightboxImg) el.lightboxImg.src = "";
+  if (el.lightboxImg) el.lightboxImg.removeAttribute("src");
   document.body.style.overflow = "";
+}
+
+function openCardElement(card) {
+  if (!card) return;
+  const found = state.memories.find((m) => sameId(m.id, card.dataset.id));
+  if (found) openLightbox(found);
 }
 
 if (el.memoryGrid) {
   el.memoryGrid.addEventListener("click", (e) => {
+    openCardElement(e.target.closest(".memory-card"));
+  });
+
+  el.memoryGrid.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
     const card = e.target.closest(".memory-card");
     if (!card) return;
-    const found = state.memories.find((m) => String(m.id) === String(card.dataset.id));
-    if (found) openLightbox(found, card.dataset.frame);
+    e.preventDefault();
+    openCardElement(card);
   });
 }
 
@@ -417,6 +537,120 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && el.lightbox && !el.lightbox.hidden) closeLightbox();
 });
 
+/* --- EDIT FRAME --- */
+if (el.lightboxEditBtn) {
+  el.lightboxEditBtn.addEventListener("click", () => {
+    if (!el.lightboxEdit || state.activeMemoryId === null) return;
+    const mem = state.memories.find((m) => sameId(m.id, state.activeMemoryId));
+    if (!mem) return;
+
+    const willOpen = el.lightboxEdit.hidden;
+    el.lightboxEdit.hidden = !willOpen;
+    if (willOpen) {
+      if (el.editCaption) el.editCaption.value = mem.caption || "";
+      if (el.editDate) el.editDate.value = mem.memory_date || "";
+      if (el.editTag) el.editTag.value = mem.location_tag || "";
+      if (el.editStatus) el.editStatus.textContent = "";
+    }
+  });
+}
+
+if (el.editCancelBtn) {
+  el.editCancelBtn.addEventListener("click", () => {
+    if (el.lightboxEdit) el.lightboxEdit.hidden = true;
+    if (el.editStatus) el.editStatus.textContent = "";
+  });
+}
+
+if (el.lightboxEditForm) {
+  el.lightboxEditForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!db || state.activeMemoryId === null) return;
+
+    const caption = (el.editCaption ? el.editCaption.value : "").trim();
+    const memoryDate = el.editDate ? el.editDate.value : "";
+    const locationTag = (el.editTag ? el.editTag.value : "").trim();
+    if (!caption || !memoryDate) return;
+
+    if (el.editSaveBtn) el.editSaveBtn.disabled = true;
+    if (el.editStatus) el.editStatus.textContent = "SAVING...";
+
+    try {
+      const { data: updated, error } = await db
+        .from("memories")
+        .update({
+          caption,
+          memory_date: memoryDate,
+          location_tag: locationTag || null,
+        })
+        .eq("id", state.activeMemoryId)
+        .select()
+        .single();
+      if (error) throw error;
+
+      const idx = state.memories.findIndex((m) => sameId(m.id, updated.id));
+      if (idx !== -1) state.memories[idx] = updated;
+
+      populateLightboxDetails(updated);
+      renderMemories();
+      if (el.lightboxEdit) el.lightboxEdit.hidden = true;
+      if (el.editStatus) el.editStatus.textContent = "";
+    } catch (err) {
+      if (el.editStatus) el.editStatus.textContent = `SAVE FAILED: ${err.message}`;
+    } finally {
+      if (el.editSaveBtn) el.editSaveBtn.disabled = false;
+    }
+  });
+}
+
+/* --- DELETE FRAME --- */
+if (el.lightboxDeleteBtn) {
+  el.lightboxDeleteBtn.addEventListener("click", async () => {
+    if (!db || state.activeMemoryId === null) return;
+    const mem = state.memories.find((m) => sameId(m.id, state.activeMemoryId));
+    if (!mem) return;
+
+    const confirmed = window.confirm(
+      "DELETE THIS FRAME?\nThis permanently removes the photo and all its comments."
+    );
+    if (!confirmed) return;
+
+    el.lightboxDeleteBtn.disabled = true;
+    const originalText = el.lightboxDeleteBtn.textContent;
+    el.lightboxDeleteBtn.textContent = "DELETING...";
+
+    try {
+      const { error: dbError } = await db
+        .from("memories")
+        .delete()
+        .eq("id", mem.id);
+      if (dbError) throw dbError;
+
+      // Best-effort cleanup of the file in Supabase Storage
+      const storagePath = extractStoragePath(mem.image_url);
+      if (storagePath) {
+        const { error: storageError } = await db.storage
+          .from("memories")
+          .remove([storagePath]);
+        if (storageError) {
+          console.warn("Storage cleanup warning:", storageError.message);
+        }
+      }
+
+      state.memories = state.memories.filter((m) => !sameId(m.id, mem.id));
+      state.comments = state.comments.filter((c) => !sameId(c.memory_id, mem.id));
+      renderMemories();
+      closeLightbox();
+    } catch (err) {
+      alert(`Delete failed: ${err.message}`);
+    } finally {
+      el.lightboxDeleteBtn.disabled = false;
+      el.lightboxDeleteBtn.textContent = originalText;
+    }
+  });
+}
+
+/* --- ADD, EDIT & DELETE COMMENTS --- */
 if (el.commentForm) {
   el.commentForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -443,7 +677,7 @@ if (el.commentForm) {
         .single();
       if (error) throw error;
 
-      if (inserted && !state.comments.some((c) => String(c.id) === String(inserted.id))) {
+      if (inserted && !state.comments.some((c) => sameId(c.id, inserted.id))) {
         state.comments.push(inserted);
         renderLightboxComments(state.activeMemoryId);
         renderMemories();
@@ -455,6 +689,83 @@ if (el.commentForm) {
       if (el.commentStatus) el.commentStatus.textContent = `FAILED: ${err.message}`;
     } finally {
       if (el.commentSubmitBtn) el.commentSubmitBtn.disabled = false;
+    }
+  });
+}
+
+if (el.lightboxCommentList) {
+  el.lightboxCommentList.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-action]");
+    if (!btn) return;
+
+    const action = btn.dataset.action;
+
+    if (action === "edit-comment") {
+      state.editingCommentId = btn.dataset.commentId;
+      renderLightboxComments(state.activeMemoryId);
+      const textarea = el.lightboxCommentList.querySelector(".inline-edit-text");
+      if (textarea) textarea.focus();
+      return;
+    }
+
+    if (action === "cancel-comment-edit") {
+      state.editingCommentId = null;
+      renderLightboxComments(state.activeMemoryId);
+      return;
+    }
+
+    if (action === "delete-comment") {
+      if (!db) return;
+      const commentId = btn.dataset.commentId;
+      if (!window.confirm("Delete this comment?")) return;
+
+      btn.disabled = true;
+      try {
+        const { error } = await db.from("comments").delete().eq("id", commentId);
+        if (error) throw error;
+
+        state.comments = state.comments.filter((c) => !sameId(c.id, commentId));
+        if (sameId(state.editingCommentId, commentId)) state.editingCommentId = null;
+        renderLightboxComments(state.activeMemoryId);
+        renderMemories();
+      } catch (err) {
+        if (el.commentStatus) el.commentStatus.textContent = `DELETE FAILED: ${err.message}`;
+        btn.disabled = false;
+      }
+    }
+  });
+
+  el.lightboxCommentList.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".inline-edit");
+    if (!form || !db) return;
+    e.preventDefault();
+
+    const commentId = form.dataset.commentId;
+    const textarea = form.querySelector(".inline-edit-text");
+    const statusEl = form.querySelector(".inline-edit-status");
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const newBody = (textarea ? textarea.value : "").trim();
+    if (!newBody) return;
+
+    if (submitBtn) submitBtn.disabled = true;
+    if (statusEl) statusEl.textContent = "SAVING...";
+
+    try {
+      const { data: updated, error } = await db
+        .from("comments")
+        .update({ body: newBody })
+        .eq("id", commentId)
+        .select()
+        .single();
+      if (error) throw error;
+
+      const idx = state.comments.findIndex((c) => sameId(c.id, updated.id));
+      if (idx !== -1) state.comments[idx] = updated;
+      state.editingCommentId = null;
+      renderLightboxComments(state.activeMemoryId);
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `FAILED: ${err.message}`;
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 }
@@ -479,17 +790,15 @@ if (el.closeUploadBtn) {
 if (el.photoInput) {
   el.photoInput.addEventListener("change", async () => {
     const file = el.photoInput.files[0];
-    state.compressedBlob = null;
-    if (!file) {
-      if (el.photoPreviewWrap) el.photoPreviewWrap.hidden = true;
-      return;
-    }
+    clearPhotoPreview();
+    if (!file) return;
 
     if (el.uploadStatus) el.uploadStatus.textContent = "COMPRESSING PHOTO...";
     try {
       const { blob, width, height } = await compressImage(file);
       state.compressedBlob = blob;
-      if (el.photoPreview) el.photoPreview.src = URL.createObjectURL(blob);
+      state.previewObjectUrl = URL.createObjectURL(blob);
+      if (el.photoPreview) el.photoPreview.src = state.previewObjectUrl;
       const kb = Math.round(blob.size / 1024);
       if (el.photoMeta) el.photoMeta.textContent = `READY: ${width}x${height}px (${kb} KB)`;
       if (el.photoPreviewWrap) el.photoPreviewWrap.hidden = false;
@@ -547,14 +856,13 @@ if (el.memoryForm) {
         .single();
       if (dbError) throw dbError;
 
-      if (inserted && !state.memories.some((m) => String(m.id) === String(inserted.id))) {
+      if (inserted && !state.memories.some((m) => sameId(m.id, inserted.id))) {
         state.memories.unshift(inserted);
         renderMemories();
       }
 
       el.memoryForm.reset();
-      state.compressedBlob = null;
-      if (el.photoPreviewWrap) el.photoPreviewWrap.hidden = true;
+      clearPhotoPreview();
       if (el.uploadStatus) el.uploadStatus.textContent = "";
       if (el.uploadDrawer) el.uploadDrawer.hidden = true;
     } catch (err) {
@@ -629,7 +937,7 @@ if (el.messageForm) {
         .single();
       if (error) throw error;
 
-      if (inserted && !state.messages.some((m) => String(m.id) === String(inserted.id))) {
+      if (inserted && !state.messages.some((m) => sameId(m.id, inserted.id))) {
         state.messages.unshift(inserted);
         renderMessages();
       }
@@ -647,7 +955,7 @@ if (el.messageForm) {
 }
 
 /* =========================================================
-   SUPABASE LOAD & REALTIME SYNC
+   SUPABASE LOAD & REALTIME SYNC (INSERT / UPDATE / DELETE)
    ========================================================= */
 async function loadAllData() {
   if (!db) return;
@@ -679,40 +987,90 @@ function subscribeRealtime() {
 
   realtimeChannel = db
     .channel("gangleaders-realtime")
+    // MEMORIES
     .on(
       "postgres_changes",
-      { event: "INSERT", schema: "public", table: "memories" },
+      { event: "*", schema: "public", table: "memories" },
       (payload) => {
-        const item = payload.new;
-        if (item && !state.memories.some((m) => String(m.id) === String(item.id))) {
-          state.memories.unshift(item);
+        if (payload.eventType === "INSERT") {
+          const item = payload.new;
+          if (item && !state.memories.some((m) => sameId(m.id, item.id))) {
+            state.memories.unshift(item);
+            renderMemories();
+          }
+        } else if (payload.eventType === "UPDATE") {
+          const updated = payload.new;
+          const idx = state.memories.findIndex((m) => sameId(m.id, updated.id));
+          if (idx !== -1) state.memories[idx] = updated;
           renderMemories();
+          if (state.activeMemoryId !== null && sameId(state.activeMemoryId, updated.id)) {
+            populateLightboxDetails(updated);
+          }
+        } else if (payload.eventType === "DELETE") {
+          const removedId = payload.old && payload.old.id;
+          if (removedId === undefined) return;
+          state.memories = state.memories.filter((m) => !sameId(m.id, removedId));
+          state.comments = state.comments.filter((c) => !sameId(c.memory_id, removedId));
+          renderMemories();
+          if (state.activeMemoryId !== null && sameId(state.activeMemoryId, removedId)) {
+            closeLightbox();
+          }
         }
       }
     )
+    // MESSAGES
     .on(
       "postgres_changes",
-      { event: "INSERT", schema: "public", table: "messages" },
+      { event: "*", schema: "public", table: "messages" },
       (payload) => {
-        const msg = payload.new;
-        if (msg && !state.messages.some((m) => String(m.id) === String(msg.id))) {
-          state.messages.unshift(msg);
+        if (payload.eventType === "INSERT") {
+          const msg = payload.new;
+          if (msg && !state.messages.some((m) => sameId(m.id, msg.id))) {
+            state.messages.unshift(msg);
+            renderMessages();
+          }
+        } else if (payload.eventType === "DELETE") {
+          const removedId = payload.old && payload.old.id;
+          if (removedId === undefined) return;
+          state.messages = state.messages.filter((m) => !sameId(m.id, removedId));
           renderMessages();
         }
       }
     )
+    // COMMENTS
     .on(
       "postgres_changes",
-      { event: "INSERT", schema: "public", table: "comments" },
+      { event: "*", schema: "public", table: "comments" },
       (payload) => {
-        const comment = payload.new;
-        if (comment && !state.comments.some((c) => String(c.id) === String(comment.id))) {
-          state.comments.push(comment);
-          renderMemories();
+        if (payload.eventType === "INSERT") {
+          const comment = payload.new;
+          if (comment && !state.comments.some((c) => sameId(c.id, comment.id))) {
+            state.comments.push(comment);
+            renderMemories();
+            if (
+              state.activeMemoryId !== null &&
+              sameId(state.activeMemoryId, comment.memory_id)
+            ) {
+              renderLightboxComments(state.activeMemoryId);
+            }
+          }
+        } else if (payload.eventType === "UPDATE") {
+          const updated = payload.new;
+          const idx = state.comments.findIndex((c) => sameId(c.id, updated.id));
+          if (idx !== -1) state.comments[idx] = updated;
           if (
             state.activeMemoryId !== null &&
-            String(state.activeMemoryId) === String(comment.memory_id)
+            sameId(state.activeMemoryId, updated.memory_id)
           ) {
+            renderLightboxComments(state.activeMemoryId);
+          }
+        } else if (payload.eventType === "DELETE") {
+          const removedId = payload.old && payload.old.id;
+          if (removedId === undefined) return;
+          state.comments = state.comments.filter((c) => !sameId(c.id, removedId));
+          if (sameId(state.editingCommentId, removedId)) state.editingCommentId = null;
+          renderMemories();
+          if (state.activeMemoryId !== null) {
             renderLightboxComments(state.activeMemoryId);
           }
         }
